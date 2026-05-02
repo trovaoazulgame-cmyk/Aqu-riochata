@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0288d1">
+    
+    <title>Ocean Chat Pro 🌊 | Firebase Edition</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            /* 100dvh garante que a tela cheia se adapte dinamicamente às barras do navegador mobile */
+            height: 100dvh; 
+            width: 100%;
+            font-family: 'Segoe UI', 'Helvetica Neue', sans-serif;
+            background-color: #004d73;
+            overflow: hidden;
+            position: fixed;
+        }
+
+        /* TELA DE AUTENTICAÇÃO */
+        #auth-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #0288d1 0%, #004d73 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .auth-card {
+            background: rgba(255,255,255,0.96);
+            padding: 30px 25px;
+            border-radius: 30px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.3);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .auth-tabs { display: flex; gap: 12px; margin-bottom: 25px; border-bottom: 2px solid #b3e5fc; }
+        .tab-btn { flex: 1; background: none; border: none; padding: 10px; font-size: 1.1rem; font-weight: bold; color: #0288d1; cursor: pointer; }
+        .tab-btn.active { color: #01579b; border-bottom: 3px solid #03a9f4; }
+        .auth-form { display: flex; flex-direction: column; gap: 14px; }
+        .auth-card input { width: 100%; padding: 14px; border: 2px solid #e1f5fe; border-radius: 30px; outline: none; font-size: 16px; }
+        .auth-btn { width: 100%; padding: 14px; background: #0288d1; color: white; border: none; border-radius: 40px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .auth-error { color: #d32f2f; background: #ffebee; border-radius: 20px; padding: 8px; font-size: 13px; margin-top: 8px; }
+
+        /* APP DE CHAT */
+        #chat-app {
+            display: flex;
+            flex-direction: column;
+            height: 100dvh; /* Tela cheia dinâmica */
+            width: 100%;
+            background-color: #e0f7fa;
+            padding-top: env(safe-area-inset-top);
+        }
+
+        header {
+            background: linear-gradient(95deg, #0288d1, #00acc1);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            flex-shrink: 0;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 12px; }
+        .avatar { font-size: 30px; background: rgba(255,255,255,0.2); border-radius: 50%; width: 45px; height: 45px; display: flex; align-items: center; justify-content: center; }
+        .header-info h1 { margin: 0; font-size: 1.1rem; }
+        .header-info span { font-size: 11px; color: #b3e5fc; }
+        .logout-btn { background: rgba(255,255,255,0.2); border: none; color: white; font-size: 1.2rem; cursor: pointer; border-radius: 50%; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; }
+
+        /* Barra de Emojis */
+        .sea-creatures-bar {
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 15px;
+            overflow-x: auto;
+            border-bottom: 1px solid #81d4fa;
+            flex-shrink: 0;
+        }
+        .creature-group { display: flex; gap: 8px; background: #e1f5fe; padding: 5px 12px; border-radius: 40px; }
+        .emoji-btn { font-size: 1.5rem; cursor: pointer; border: none; background: none; }
+
+        /* Mensagens */
+        #messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(to bottom, #d4ecfb, #ffffff);
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 16px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            animation: fadeIn 0.2s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .user { background: #03a9f4; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .bot { background: white; color: #1e2a3a; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #b2ebf2; }
+        .msg-author { display: block; font-size: 10px; font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
+        .msg-time { font-size: 9px; display: block; text-align: right; margin-top: 4px; opacity: 0.6; }
+
+        /* Rodapé */
+        .input-area {
+            background: white;
+            padding: 10px 15px calc(10px + env(safe-area-inset-bottom));
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-top: 1px solid #b3e5fc;
+            flex-shrink: 0;
+        }
+        #user-input { flex: 1; padding: 12px 18px; border: 2px solid #e1f5fe; border-radius: 25px; outline: none; font-size: 16px; }
+        .send-btn { background: #03a9f4; color: white; border: none; width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+
+        /* Modal Emojis */
+        .emoji-picker-modal {
+            position: absolute;
+            bottom: 70px;
+            left: 10px;
+            right: 10px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 15px;
+            z-index: 200;
+            display: none;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 10px;
+        }
+        .emoji-picker-modal span { font-size: 1.8rem; text-align: center; cursor: pointer; }
+    </style>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div id="auth-screen">
+    <div class="auth-card">
+        <div style="font-size: 50px;">🐙🌊</div>
+        <h2>Oceano Social</h2>
+        <div class="auth-tabs">
+            <button class="tab-btn active" id="tab-login-btn">Entrar</button>
+            <button class="tab-btn" id="tab-register-btn">Criar conta</button>
+        </div>
+        <div id="login-form" class="auth-form">
+            <input type="email" id="login-email" placeholder="E-mail">
+            <input type="password" id="login-pass" placeholder="Senha">
+            <button class="auth-btn" id="do-login-btn">Mergulhar 🌊</button>
+            <div id="login-error" class="auth-error" style="display:none;"></div>
+        </div>
+        <div id="register-form" class="auth-form" style="display:none;">
+            <input type="text" id="reg-nick" placeholder="Apelido">
+            <input type="email" id="reg-email" placeholder="E-mail">
+            <input type="password" id="reg-pass" placeholder="Senha (mínimo 6 caracteres)">
+            <button class="auth-btn" id="do-register-btn">Começar 🐬</button>
+            <div id="reg-error" class="auth-error" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<div id="chat-app" style="display: none;">
+    <header>
+        <div class="header-left">
+            <div class="avatar">🐋</div>
+            <div class="header-info">
+                <h1>Aquário Global</h1>
+                <span id="user-display">Conectando...</span>
+            </div>
+        </div>
+        <button class="logout-btn" id="logout-btn">🚪</button>
+    </header>
+
+    <div class="sea-creatures-bar">
+        <div class="creature-group">
+            <button class="emoji-btn" onclick="window.addEmoji('🐬')">🐬</button>
+            <button class="emoji-btn" onclick="window.addEmoji('🦈')">🦈</button>
+            <button class="emoji-btn" onclick="window.addEmoji('🐙')">🐙</button>
+        </div>
+        <button id="showEmojiPickerBtn" style="background: #e1f5fe; border: none; border-radius: 20px; padding: 5px 15px; font-weight: bold; color: #0288d1;">+ Emojis</button>
+    </div>
+
+    <div id="emoji-picker" class="emoji-picker-modal">
+        <span>🐟</span><span>🐠</span><span>🐡</span><span>🐙</span><span>🦑</span><span>🐬</span>
+        <span>🐋</span><span>🦈</span><span>🐢</span><span>🐚</span><span>🌊</span><span>🦀</span>
+        <span>🦞</span><span>🦐</span><span>🐧</span><span>🐳</span><span>🧜‍♀️</span><span>⚓</span>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="input-area">
+        <input type="text" id="user-input" placeholder="Sua mensagem..." autocomplete="off">
+        <button class="send-btn" onclick="window.sendMessage()">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"></path>
+            </svg>
+        </button>
+    </div>
+</div>
+
+<script>
+    // ================= CONFIGURAÇÃO DO FIREBASE =================
+    // 🔥 SUBSTITUA pelos dados do seu projeto Firebase!
+    const firebaseConfig = {
+        apiKey: "SUA_API_KEY",
+        authDomain: "SEU_PROJECT.firebaseapp.com",
+        projectId: "SEU_PROJECT_ID",
+        storageBucket: "SEU_PROJECT.appspot.com",
+        messagingSenderId: "SEU_SENDER_ID",
+        appId: "SEU_APP_ID"
+    };
+    
+    // Inicializar Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    
+    const messagesRef = db.collection("messages");
+    const usersRef = db.collection("users");
+    
+    let currentUser = null;          
+    let unsubscribeMessages = null;   
+    
+    // ================= FUNÇÕES AUXILIARES =================
+    function showAuthScreen() {
+        document.getElementById('auth-screen').style.display = 'flex';
+        document.getElementById('chat-app').style.display = 'none';
+        if (unsubscribeMessages) {
+            unsubscribeMessages();
+            unsubscribeMessages = null;
+        }
+    }
+    
+    function showChatApp() {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('chat-app').style.display = 'flex';
+        document.getElementById('user-display').innerText = `🐚 ${currentUser.nickname}`;
+        startMessagesListener();
+    }
+    
+    function startMessagesListener() {
+        if (unsubscribeMessages) unsubscribeMessages();
+        unsubscribeMessages = messagesRef.orderBy("timestamp", "asc").onSnapshot((snapshot) => {
+            const messagesList = [];
+            snapshot.forEach(doc => {
+                messagesList.push({ id: doc.id, ...doc.data() });
+            });
+            renderAllMessages(messagesList);
+        }, (error) => {
+            console.error("Erro no snapshot de mensagens:", error);
+        });
+    }
+    
+    function renderAllMessages(messagesArray) {
+        const container = document.getElementById('messages');
+        container.innerHTML = '';
+        messagesArray.forEach(msg => {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', msg.sender);
+            const date = msg.timestamp ? msg.timestamp.toDate() : new Date();
+            const timeStr = `${date.getHours()}:${date.getMinutes().toString().padStart(2,'0')}`;
+            msgDiv.innerHTML = `<span class="msg-author">${msg.authorName}</span>${msg.text}<span class="msg-time">${timeStr}</span>`;
+            container.appendChild(msgDiv);
+        });
+        container.scrollTop = container.scrollHeight;
+    }
+    
+    async function addMessageToFirestore(text, sender, authorName) {
+        try {
+            await messagesRef.add({
+                text: text,
+                sender: sender,     
+                authorName: authorName,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                uid: sender === 'user' ? currentUser.uid : null
+            });
+        } catch (error) {
+            console.error("Erro ao enviar mensagem:", error);
+        }
+    }
+    
+    window.sendMessage = async function() {
+        const input = document.getElementById('user-input');
+        const text = input.value.trim();
+        if (!text || !currentUser) return;
+        
+        input.value = "";
+        await addMessageToFirestore(text, 'user', currentUser.nickname);
+        
+        setTimeout(async () => {
+            await addMessageToFirestore("Glub glub! Recebido! 🐠", 'bot', 'Guia do Mar');
+        }, 1000);
+    };
+    
+    window.addEmoji = function(emoji) {
+        const input = document.getElementById('user-input');
+        input.value += emoji;
+        input.focus();
+    };
+    
+    // ================= AUTENTICAÇÃO =================
+    async function handleRegister() {
+        const nickname = document.getElementById('reg-nick').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-pass').value;
+        const regErrorDiv = document.getElementById('reg-error');
+        
+        regErrorDiv.style.display = 'none';
+        
+        if (!nickname || !email || !password) {
+            regErrorDiv.innerText = "Preencha todos os campos!";
+            regErrorDiv.style.display = 'block';
+            return;
+        }
+        if (password.length < 6) {
+            regErrorDiv.innerText = "A senha deve ter pelo menos 6 caracteres.";
+            regErrorDiv.style.display = 'block';
+            return;
+        }
+        
+        try {
+            const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+            const uid = userCredential.user.uid;
+            await usersRef.doc(uid).set({
+                nickname: nickname,
+                email: email,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            currentUser = { uid: uid, nickname: nickname, email: email };
+            showChatApp();
+        } catch (error) {
+            let msg = "Erro ao registrar: ";
+            if (error.code === 'auth/email-already-in-use') msg += "E-mail já está em uso.";
+            else msg += error.message;
+            regErrorDiv.innerText = msg;
+            regErrorDiv.style.display = 'block';
+        }
+    }
+    
+    async function handleLogin() {
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-pass').value;
+        const loginErrorDiv = document.getElementById('login-error');
+        
+        loginErrorDiv.style.display = 'none';
+        
+        if (!email || !password) {
+            loginErrorDiv.innerText = "Informe e-mail e senha.";
+            loginErrorDiv.style.display = 'block';
+            return;
+        }
+        
+        try {
+            const userCredential = await auth.signInWithEmailAndPassword(email, password);
+            const uid = userCredential.user.uid;
+            const userDoc = await usersRef.doc(uid).get();
+            if (userDoc.exists) {
+                currentUser = { uid: uid, nickname: userDoc.data().nickname, email: email };
+                showChatApp();
+            } else {
+                currentUser = { uid: uid, nickname: email.split('@')[0], email: email };
+                showChatApp();
+            }
+        } catch (error) {
+            loginErrorDiv.innerText = "Falha no login. Verifique seus dados.";
+            loginErrorDiv.style.display = 'block';
+        }
+    }
+    
+    async function handleLogout() {
+        try {
+            await auth.signOut();
+            // A própria escuta do onAuthStateChanged cuidará da tela, mas podemos forçar:
+        } catch (error) {
+            console.error("Erro ao sair:", error);
+        }
+    }
+    
+    // ================= ESTADO DE AUTENTICAÇÃO E EVENTOS =================
+    auth.onAuthStateChanged(async (user) => {
+        if (user) {
+            const uid = user.uid;
+            const email = user.email;
+            try {
+                const userDoc = await usersRef.doc(uid).get();
+                let nickname = email.split('@')[0];
+                if (userDoc.exists && userDoc.data().nickname) {
+                    nickname = userDoc.data().nickname;
+                }
+                currentUser = { uid: uid, nickname: nickname, email: email };
+                showChatApp();
+            } catch (err) {
+                currentUser = { uid: uid, nickname: email.split('@')[0], email: email };
+                showChatApp();
+            }
+        } else {
+            currentUser = null;
+            if (unsubscribeMessages) { 
+                unsubscribeMessages(); 
+                unsubscribeMessages = null; 
+            }
+            showAuthScreen();
+        }
+    });
+
+    // EVENT LISTENERS (Aqui estava a parte cortada)
+    document.getElementById('do-login-btn').addEventListener('click', handleLogin);
+    document.getElementById('do-register-btn').addEventListener('click', handleRegister);
+    document.getElementById('logout-btn').addEventListener('click', handleLogout);
+
+    document.getElementById('tab-login-btn').addEventListener('click', () => {
+        document.getElementById('login-form').style.display = 'flex';
+        document.getElementById('register-form').style.display = 'none';
+        document.getElementById('tab-login-btn').classList.add('active');
+        document.getElementById('tab-register-btn').classList.remove('active');
+    });
+
+    document.getElementById('tab-register-btn').addEventListener('click', () => {
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('register-form').style.display = 'flex';
+        document.getElementById('tab-register-btn').classList.add('active');
+        document.getElementById('tab-login-btn').classList.remove('active');
+    });
+
+    document.getElementById('showEmojiPickerBtn').addEventListener('click', () => {
+        const picker = document.getElementById('emoji-picker');
+        picker.style.display = picker.style.display === 'grid' ? 'none' : 'grid';
+    });
+
+    document.querySelectorAll('#emoji-picker span').forEach(s => {
+        s.addEventListener('click', () => {
+            window.addEmoji(s.innerText);
+            document.getElementById('emoji-picker').style.display = 'none';
+        });
+    });
+
+    document.getElementById('user-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') window.sendMessage();
+    });
+</script>
+</body>
+</html>
